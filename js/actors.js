@@ -9,6 +9,7 @@ import { rng, clamp, lerp } from '../shared/world.mjs';
 import { model, painted, drawn } from './model.js';
 import { LOOKS, HAIR, OUTFIT, unpack, body, cast } from './cast.js';
 import { move } from './motion.js';
+import { Strands } from './strands.js';
 import { arm, Chain, pane } from './styles.js';
 import { STYLES } from '../shared/sim.mjs';
 
@@ -45,11 +46,11 @@ export class Person {
   }
   /** The painted body: one skin over the same joints the poses already move. */
   sculpted(m, L, team) {
-    const g = this.root, B = {}, up = { hips: g, torso: 'hips', chest: 'torso', head: 'chest', tail: 'chest', arm: 'chest', fore: 'arm', hand: 'fore', fing: 'hand', leg: 'hips', shin: 'leg', foot: 'shin' }; for (const n of m.bones) B[n] = new T.Bone(); m.bones.forEach((n, i) => { const k = /[RL]$/.test(n) ? n.slice(0, -1) : n, u = up[k]; B[n].position.fromArray(m.offset[i]); (u === g ? g : B[u] || B[u + n.slice(-1)]).add(B[n]); });
+    const g = this.root, B = {}, up = { hips: g, torso: 'hips', chest: 'torso', head: 'chest', tail: 'chest', arm: 'chest', fore: 'arm', hand: 'fore', fing: 'hand', leg: 'hips', shin: 'leg', foot: 'shin' }; m.bones.forEach(n => { if (n.startsWith('lock')) up[n] = 'head'; }); for (const n of m.bones) B[n] = new T.Bone(); m.bones.forEach((n, i) => { const k = /[RL]$/.test(n) ? n.slice(0, -1) : n, u = up[k]; B[n].position.fromArray(m.offset[i]); (u === g ? g : B[u] || B[u + n.slice(-1)]).add(B[n]); });
     this.hips = B.hips; this.torso = B.torso; this.head = B.head; this.chest = B.chest; this.tail = B.tail; for (const k of ['arm', 'fore', 'hand', 'fing', 'leg', 'shin', 'foot']) this[k] = [B[k + 'R'], B[k + 'L']]; this.fing[0].rotation.z = .55; this.fing[1].rotation.z = -.55;
-    const own = L === LOOKS[0], dye = { tunic: own ? null : L.tunic, scarf: team || (own ? null : L.cape), hair: '#4f3423' }; const pickd = unpack(this.n || 0), hue = HAIR[pickd.hair][1]; if (hue) dye.hair = hue; const d2 = { cloth: OUTFIT[pickd.outfit][1], hair: hue, team }; this.lods = m.lods; this.mats = m.drawn ? [drawn(m, d2), drawn(m, d2, true)] : [painted(m, dye), painted(m, dye, true)]; const k = this.skin = new T.SkinnedMesh(m.lods[0], this.mats[0]); k.castShadow = k.receiveShadow = true; k.frustumCulled = false; g.add(k); k.bind(new T.Skeleton(m.bones.map(n => B[n]), m.inverses), new T.Matrix4()); return { hips: B.hips, torso: B.torso };
+    const own = L === LOOKS[0], dye = { tunic: own ? null : L.tunic, scarf: team || (own ? null : L.cape), hair: '#4f3423' }; const pickd = unpack(this.n || 0), hue = HAIR[pickd.hair][1]; if (hue) dye.hair = hue; const d2 = { cloth: OUTFIT[pickd.outfit][1], hair: hue, team }; this.lods = m.lods; this.mats = m.drawn ? [drawn(m, d2), drawn(m, d2, true)] : [painted(m, dye), painted(m, dye, true)]; const k = this.skin = new T.SkinnedMesh(m.lods[0], this.mats[0]); k.castShadow = k.receiveShadow = true; k.frustumCulled = false; g.add(k); k.bind(new T.Skeleton(m.bones.map(n => B[n]), m.inverses), new T.Matrix4()); if (m.soft) this.strands = new Strands(m.soft, B); return { hips: B.hips, torso: B.torso };
   }
-  detail(d) { if (!this.skin) return; const k = d < 9 ? 0 : d < 26 ? 1 : 2; this.skin.geometry = this.lods[k]; this.skin.material = this.mats[k ? 1 : 0]; }
+  detail(d) { if (!this.skin) return; this.nearby = d < 24; const k = d < 9 ? 0 : d < 26 ? 1 : 2; this.skin.geometry = this.lods[k]; this.skin.material = this.mats[k ? 1 : 0]; }
   /** Swap the sword for what this style carries. */
   equip() {
     const s = this.style; this.sword.removeFromParent(); this.sword = arm(s); this.sword.scale.setScalar(s === 1 ? .95 : 1); this.sheath.add(this.sword);
@@ -74,7 +75,7 @@ export class Person {
   update(dt, a, v = 0, vy = 0, alive = true) {
     if (this.fl > 0 || this.lit) { this.fl = Math.max(0, (this.fl || 0) - dt * 5.5); this.lit = this.fl > 0; for (const q of this.mats || []) { q.emissive.set('#ff2a14'); q.emissiveIntensity = this.fl * .75; } }
     if (this.gone > 0) this.gone -= dt; if (this.freeze > 0) { this.freeze -= dt; dt *= .05; }
-    if (this.skin) { if (a >= 4 && a !== 9 || !alive) cancel(this); move(this, dt, a, v, vy, alive); if (this.freeze > 0 && this.jar) { const q = performance.now() * .11, w = this.jar * Math.min(1, this.freeze * 14); this.hips.position.x += Math.sin(q) * .035 * w; this.hips.position.z += Math.sin(q * 1.31) * .03 * w; } return; }
+    if (this.skin) { if (a >= 4 && a !== 9 || !alive) cancel(this); move(this, dt, a, v, vy, alive); if (this.freeze > 0 && this.jar) { const q = performance.now() * .11, w = this.jar * Math.min(1, this.freeze * 14); this.hips.position.x += Math.sin(q) * .035 * w; this.hips.position.z += Math.sin(q * 1.31) * .03 * w; } if (this.strands) { if (this.nearby !== false && this.root.visible) this.strands.step(dt, 1.2); else this.strands.fresh = true; } return; }
     this.t += dt; const t = this.t, run = a === 1 || a === 2, P = { hy: .92, hx: 0, tx: 0, ty: 0, hd: 0, al: .08, ar: .08, az: .13, fl: -.25, fr: -.25, ll: 0, lr: 0, sl: 0, sr: 0, rz: 0, az2: null }; let k = 14;
     this.phase = (this.phase || 0) + dt * (run ? 3.2 + v * .82 : a === 6 ? 4 : a === 5 ? 5.5 * Math.min(1, v * .5) : 0); const s = Math.sin(this.phase), c = Math.cos(this.phase);
     if (a === 0) { const b = Math.sin(t * 1.7) * .02; P.hy += b * .4; P.tx = .03 + b; P.al = .08 + b * 2; P.ar = -.05; P.hd = -b; P.ll = -.05; P.lr = .06; P.sl = .06; P.sr = .08; }

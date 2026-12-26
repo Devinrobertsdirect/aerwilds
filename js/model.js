@@ -1,6 +1,7 @@
 // Painted characters: made from approved art (tools/models), packed with meshoptimizer, coloured and lit here.
 import * as T from 'three';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
+import { comb } from './strands.js';
 const store = new Map(), Z = 32;
 export async function loadModel(name) {
   if (store.has(name)) return store.get(name); await MeshoptDecoder.ready; const pic = (n, srgb) => new T.TextureLoader().loadAsync(`assets/models/${name}-${n}.webp`).then(t => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; return t; });
@@ -8,9 +9,14 @@ export async function loadModel(name) {
   const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), v = new Uint8Array(h.verts * Z), c = h.lods.reduce((a, k) => a + k, 0), ix = new Uint8Array(c * 4); MeshoptDecoder.decodeVertexBuffer(v, h.verts, Z, new Uint8Array(b, 4 + n, h.ev)); MeshoptDecoder.decodeIndexBuffer(ix, c, 4, new Uint8Array(b, 4 + n + h.ev, h.ei));
   const s16 = new Int16Array(v.buffer), p = new Float32Array(h.verts * 3); for (let i = 0; i < h.verts; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = s16[i * Z / 2 + k] / 32767 * h.scale;
   const i8 = new T.InterleavedBuffer(new Int8Array(v.buffer), Z), u16 = new T.InterleavedBuffer(new Uint16Array(v.buffer), Z / 2), u8 = new T.InterleavedBuffer(v, Z), at = (B, k, o, norm) => new T.InterleavedBufferAttribute(B, k, o, norm), all = new Uint32Array(ix.buffer), wide = h.verts > 65535; let o = 0;
-  const pos = new T.BufferAttribute(p, 3), nor = at(i8, 3, 8, true), uv = at(u16, 2, 6, true), tone = at(u8, 4, 16, true), si = at(u8, 4, 20, false), sw = at(u8, 4, 24, true);
+  const pos = new T.BufferAttribute(p, 3), nor = at(i8, 3, 8, true), uv = at(u16, 2, 6, true), tone = at(u8, 4, 16, true), soft = (() => { if (!h.drawn) return null; const a = new Uint8Array(h.verts * 4), b = new Uint8Array(h.verts * 4); for (let i = 0; i < h.verts; i++) for (let k = 0; k < 4; k++) { a[i * 4 + k] = v[i * Z + 20 + k]; b[i * 4 + k] = v[i * Z + 24 + k]; } const s = comb(h, p, a, b, paint(map.image, h, v)); if (s) { h.bones = [...h.bones, ...s.bones]; h.offset = [...h.offset, ...s.offset]; h.inverse = [...h.inverse, ...s.inverse]; } return s; })(), si = soft ? new T.BufferAttribute(soft.idx, 4) : at(u8, 4, 20, false), sw = soft ? new T.BufferAttribute(soft.wt, 4, true) : at(u8, 4, 24, true);
   const lods = h.lods.map(k => { const a = all.slice(o, o + k), g = new T.BufferGeometry(); o += k; g.setIndex(new T.BufferAttribute(wide ? a : new Uint16Array(a), 1)); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setAttribute('tone', tone); g.setAttribute('skinIndex', si); g.setAttribute('skinWeight', sw); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.6); return g; });
-  const m = { ...h, name, map, bump, lods, inverses: h.inverse.map(a => new T.Matrix4().fromArray(a)), looks: new Map() }; store.set(name, m); return m;
+  const m = { ...h, soft, name, map, bump, lods, inverses: h.inverse.map(a => new T.Matrix4().fromArray(a)), looks: new Map() }; store.set(name, m); return m;
+}
+/** How far each point's paint is from the hair's own colour, so a dress that touches the hair is not mistaken for it. */
+function paint(img, h, v) {
+  const N = 384, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, N); g.scale(1, -1); g.drawImage(img, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, u = new Uint16Array(v.buffer), lin = x => Math.pow(x / 255, 2.2), hue = (r, q, b) => { const s = r + q + b + .012; return [r / s, q / s, b / s]; }, K = hue(...h.dye.hair), out = new Float32Array(h.verts);
+  for (let i = 0; i < h.verts; i++) { const x = Math.min(N - 1, u[i * Z / 2 + 6] / 65535 * N | 0), y = Math.min(N - 1, u[i * Z / 2 + 7] / 65535 * N | 0), k = (y * N + x) * 4, q = hue(lin(d[k]), lin(d[k + 1]), lin(d[k + 2])); out[i] = Math.hypot(q[0] - K[0], q[1] - K[1], q[2] - K[2]); } return out;
 }
 export const model = name => store.get(name);
 // What each part is made of, told from its painted colour: x cloth, y leather, z skin, w hair. Threads, grain and strands live on the resting body, so they move with it.

@@ -15,3 +15,6 @@ __pycache__/
 *.log
 # large clips stay on the PC
 *.mp4
+# built by tools/site.mjs
+site/
+.netlify/

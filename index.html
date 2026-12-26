@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="match-server" content="">
 <title>Aerwild</title><meta name="theme-color" content="#14231f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314231f'/%3E%3Cpath d='M5 19c7-1 12-6 16-12-1 5-2 8-1 11 3-1 5-3 7-5-2 8-8 12-15 11 1-2 1-4 0-5-2 1-5 1-7 0z' fill='%23f0b45a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -29,6 +30,7 @@
 <section id="cast" class="panel" role="dialog" aria-labelledby="cast-h" hidden><h2 id="cast-h">Choose your fighter</h2>
   <div class="styles" role="radiogroup" aria-label="Fighting style"></div>
   <div class="pick"><span>Fighter</span><div id="bodies" role="radiogroup" aria-label="Man or woman"><button type="button" role="radio">Man</button><button type="button" role="radio">Woman</button></div></div>
+  <p id="tale" aria-live="polite"></p>
   <div class="pick"><span>Hair</span><div id="hairs" class="dots" role="radiogroup" aria-label="Hair colour"></div></div>
   <div class="pick"><span>Outfit</span><div id="looks" class="dots" role="radiogroup" aria-label="Outfit colour"></div></div>
   <button class="back">Done</button></section>
