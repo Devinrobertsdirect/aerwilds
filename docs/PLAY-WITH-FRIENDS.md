@@ -25,7 +25,9 @@
 - *Someone drops out:* they have 25 seconds to come back to the same place. Reloading the page does it.
 
 ## An always-on server
-The game can also run on a host, so nobody's PC has to stay awake and the link never changes. `Dockerfile` and `railway.json` are ready for that.
+The game can also run on a host, so nobody's PC has to stay awake and the link never changes. On Render, `render.yaml` sets it all up: open https://render.com/deploy?repo=https://github.com/Devinrobertsdirect/aerwilds, sign in and approve. The free plan sleeps after 15 quiet minutes and takes about a minute to wake.
+
+`node tools/stress.mjs 40 30 wss://<address>/ws` fills a server with pretend players and reports its delays. `railway.json` does the same setup job on Railway, which needs a paid plan.
 
 - It starts with `node server.mjs --online` and uses the port the host gives it in `PORT`.
 - Attach a disk at `/data`, or saved hearths are lost at every update.

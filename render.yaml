@@ -1,0 +1,10 @@
+# One-click setup on Render: https://render.com/deploy?repo=https://github.com/Devinrobertsdirect/aerwilds
+# free: costs nothing, sleeps after 15 quiet minutes, about a minute to wake, no disk (each hearth's keeper still has a copy in their own browser).
+# For a server that never sleeps, change plan to 0.5c-512mb.
+services:
+  - type: web
+    name: aerwild
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: 'off' # an update closes every room, so updates are started by hand
