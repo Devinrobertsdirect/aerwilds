@@ -1,4 +1,4 @@
-// Serves the game and runs every shared world.  node server.mjs [--open] [--lan] [--tunnel] [--port 8791] [--data folder]
+// Serves the game and runs every shared world.  node server.mjs [--open] [--lan] [--tunnel] [--online] [--port 8791] [--data folder]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
 import { TICK } from './shared/sim.mjs';
 import { makeSim, cleanBase, HOLD } from './shared/hearth.mjs';
@@ -18,6 +20,7 @@ const PORT = Number(args[args.indexOf('--port') + 1] && has('--port') ? args[arg
 const store = new Store(join(has('--data') ? args[args.indexOf('--data') + 1] : process.env.AERWILD_DATA || join(ROOT, 'data'), 'hearths')), born = Date.now();
 const PUBLIC = new Set(['index.html', 'style.css', 'js', 'shared', 'vendor', 'assets']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const PACK = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.bin', '.wasm']), packed = new Map(), squeeze = promisify(gzip); // sent compressed, and compressed only once
 const LIMIT = { rooms: 40, room: 8, sockets: 120, perSec: 90 };
 
 try { await loadNav(new Uint8Array(await readFile(join(ROOT, 'assets/nav.bin')))); } catch (e) { console.warn('No walkable map, so bots will walk in straight lines:', e.message); }
@@ -32,7 +35,9 @@ const http = createServer(async (req, res) => {
     const file = join(ROOT, rel), info = await stat(file); if (!info.isFile()) throw 0;
     const tag = `"${info.size}-${info.mtimeMs | 0}"`, head = { 'content-type': TYPES[extname(file)] || 'application/octet-stream', etag: tag, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
-    res.writeHead(200, head); res.end(await readFile(file));
+    let body = null; head.vary = 'accept-encoding';
+    if (PACK.has(extname(file)) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { let k = packed.get(rel); if (k?.tag !== tag) { k = { tag, body: readFile(file).then(b => squeeze(b)) }; packed.set(rel, k); k.body.catch(() => packed.delete(rel)); } body = await k.body; head['content-encoding'] = 'gzip'; }
+    body ??= await readFile(file); head['content-length'] = body.length; res.writeHead(200, head); res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404); res.end('Not found'); }
 });
 
@@ -116,7 +121,7 @@ const open = url => {
   else spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
 };
 http.on('error', e => { if (e.code === 'EADDRINUSE') { console.log(`Port ${PORT} is already in use. If Aerwild is running, just open http://localhost:${PORT}`); if (has('--open')) open(`http://localhost:${PORT}`); process.exit(1); } throw e; });
-http.listen(PORT, has('--lan') ? '0.0.0.0' : '127.0.0.1', () => {
+http.listen(PORT, has('--lan') || has('--online') ? '0.0.0.0' : '127.0.0.1', () => {
   const url = `http://localhost:${PORT}`; console.log(`\n  AERWILD is running:  ${url}\n`);
   if (has('--lan')) for (const l of Object.values(networkInterfaces()).flat()) if (l.family === 'IPv4' && !l.internal) console.log((invite ||= `http://${l.address}:${PORT}`) && `  On your network:     http://${l.address}:${PORT}`);
   if (has('--open')) open(url); if (has('--tunnel')) tunnel();

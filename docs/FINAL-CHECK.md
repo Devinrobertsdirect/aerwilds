@@ -27,4 +27,4 @@ Do these in order. Stop at the first failure, fix it, and begin again.
 ## 5. Before the push
 - [ ] `git status` shows no `data/`, `.window/`, `node_modules/`, raw `.fbx`, or anything with a key or password in it.
 - [ ] README and `docs/HANDOFF.md` match what the game does now.
-- [ ] The repository is **private**.
+- [ ] The repository is **public** (the owner chose this on 2026-12-26), so everything pushed can be read by anyone. Look twice.

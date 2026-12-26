@@ -23,3 +23,12 @@
 - *Port already in use:* another Aerwild window is still open. Close it.
 - *It feels delayed for a friend:* everything passes through your upload. Close downloads and streams, and pick Low or Medium in Settings.
 - *Someone drops out:* they have 25 seconds to come back to the same place. Reloading the page does it.
+
+## An always-on server
+The game can also run on a host, so nobody's PC has to stay awake and the link never changes. `Dockerfile` and `railway.json` are ready for that.
+
+- It starts with `node server.mjs --online` and uses the port the host gives it in `PORT`.
+- Attach a disk at `/data`, or saved hearths are lost at every update.
+- Run **one** copy only: rooms live in memory, so two copies would split friends apart.
+- `/health` shows rooms, players and the slowest tick (keep it under 50 ms).
+- An update closes every room, so do it when nobody is playing.

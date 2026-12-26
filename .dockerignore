@@ -1,0 +1,10 @@
+node_modules
+.git
+.window
+data
+art
+docs
+tests
+tools
+*.cmd
+*.mp4
