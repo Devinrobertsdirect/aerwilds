@@ -8,7 +8,7 @@ Written 26 December 2026. Read [HANDOFF.md](HANDOFF.md) first: it explains the g
 | Game, eight classes, five modes, online rooms | Works. `npm run check` passes, 94 tests |
 | GitHub | `Devinrobertsdirect/aerwilds`, branch `main`. **The repository is public**, by the owner's choice |
 | Always-on server | **Running since 26 December** at https://aerwild.onrender.com (Render, free plan). It also serves the page, so that address is all a friend needs. A push does not update it: on Render, open the `aerwild` service and choose Manual Deploy, Deploy latest commit |
-| Netlify page | **Not published.** An upload was stopped before the site was made. The builder (`tools/site.mjs`) is tested |
+| Netlify page | **Published 26 December** at https://aerwilds.netlify.app, and it plays on the Render server. To update: `node tools/site.mjs https://aerwild.onrender.com`, then in `site/` run `netlify deploy --prod --no-build --dir . --site 4b510f06-93db-4bfd-ba77-6a399b5c73e4`. Update Render at the same time, so both run the same version |
 | Player guide, story, names | Done: `docs/Aerwild-Player-Guide.pdf`, `shared/lore.mjs`. The story and names are invented and wait for the owner's opinion |
 | Folder on the owner's desktop | Done: guide, shortcuts, and `Send to a friend/Aerwild.zip` (72 MB) |
 | Hair that swings | Done for hair with loose locks (`js/strands.js`). Short hair, buns and the spear woman's braid do not use it |
@@ -109,7 +109,7 @@ Order: thornback first (common, simple, proves the four-legged rig), then sentin
 A plain web host such as Netlify can show the page but **cannot run matches**. It takes two parts:
 1. **Match server on Render: done.** The free plan sleeps after 15 quiet minutes and takes about a minute to wake; saved hearths are lost when it restarts (the keeper's browser has a copy). Measured from this PC over the internet: about 100 ms delay; one match of 6 in Beacon War or Hidden Homes has 99% of updates within 140 ms, worst 183. **Five matches at once (22 people) stutter**, up to 0.7 s. Hold the Hearth stuttered with 4; its path finding was then made about four times cheaper and spread over ticks. Measure it again once that version is on the server: `node tools/stress.mjs 4 30 wss://aerwild.onrender.com/ws hearth`.
 2. **Test it:** `node tools/stress.mjs 40 30 wss://<address>/ws`, then `/health`, then two real browsers on two different networks.
-3. **Page on Netlify:** `node tools/site.mjs https://<render address>`, then upload the `site` folder. The owner is signed in to Netlify on this PC. The name `aerwild` answered 404 on 26 December, so it may be free.
+3. **Page on Netlify: done.** `aerwild` was taken, so it is `aerwilds`. Two browsers joined a duel through it with no errors.
 4. Until then: `Host Aerwild for friends.cmd` on the owner's PC. **Only the owner starts that**, because it opens the PC to the internet.
 
 Railway was tried first and refused: the trial has ended.
