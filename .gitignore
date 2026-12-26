@@ -1,0 +1,17 @@
+node_modules/
+.window/
+# saves and rooms: private to the host
+data/
+# never commit: raw Mixamo files, raw scans, keys, half-made shapes
+*.fbx
+*.npz
+*.blend*
+*.safetensors
+*.gguf
+.env*
+*.pem
+*.key
+__pycache__/
+*.log
+# large clips stay on the PC
+*.mp4

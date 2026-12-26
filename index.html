@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Aerwild</title><meta name="theme-color" content="#14231f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314231f'/%3E%3Cpath d='M5 19c7-1 12-6 16-12-1 5-2 8-1 11 3-1 5-3 7-5-2 8-8 12-15 11 1-2 1-4 0-5-2 1-5 1-7 0z' fill='%23f0b45a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","@recast-navigation/core":"./vendor/recast-core.mjs","@recast-navigation/wasm":"./vendor/recast-wasm.js"}}</script></head>
+<body class="loading">
+<canvas id="view" aria-label="The island"></canvas>
+<div id="shade"></div>
+<div id="labels" aria-hidden="true"></div>
+
+<section id="load"><h1>Aerwild</h1><div class="bar"><i id="load-bar"></i></div><p id="load-text">Raising the island</p></section>
+
+<section id="title" class="screen" hidden>
+  <header><h1>Aerwild</h1><p>The Windward Isle</p></header>
+  <nav id="menu">
+    <button id="m-continue"><b>Continue</b><span id="continue-note"></span></button>
+    <button id="m-new"><b>New journey</b><span>Wake the beacons, break the storm seals</span></button>
+    <button id="m-hold"><b>Hold the Hearth</b><span id="hold-note">Build by day, defend your fire by night</span></button>
+    <button id="m-raid"><b>Hidden Homes</b><span>Six rivals. Hide a home, bank treasure, rob the others</span></button>
+    <button id="m-war"><b>Beacon War</b><span>Two teams of three. Hold the island's three beacons</span></button>
+    <button id="m-duel"><b>Duel</b><span>One against one, first to five</span></button>
+    <button id="m-friends"><b>Play with friends</b><span>Open a room or join one by code</span></button>
+    <button id="m-settings" class="small"><b>Settings</b></button>
+  </nav>
+  <aside id="who"><button id="m-cast"><b>Choose your fighter</b><span>Eight classes, man or woman, hair and outfit</span></button><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Wanderer"></aside>
+</section>
+
+<section id="cast" class="panel" role="dialog" aria-labelledby="cast-h" hidden><h2 id="cast-h">Choose your fighter</h2>
+  <div class="styles" role="radiogroup" aria-label="Fighting style"></div>
+  <div class="pick"><span>Fighter</span><div id="bodies" role="radiogroup" aria-label="Man or woman"><button type="button" role="radio">Man</button><button type="button" role="radio">Woman</button></div></div>
+  <div class="pick"><span>Hair</span><div id="hairs" class="dots" role="radiogroup" aria-label="Hair colour"></div></div>
+  <div class="pick"><span>Outfit</span><div id="looks" class="dots" role="radiogroup" aria-label="Outfit colour"></div></div>
+  <button class="back">Done</button></section>
+
+<section id="friends" class="panel" role="dialog" aria-labelledby="friends-h" hidden><h2 id="friends-h">Play with friends</h2>
+  <form id="join"><label for="code">Have a room code?</label><div class="row"><input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Join</button></div></form>
+  <p class="or">Or open a room and send them the code</p>
+  <button data-host="journey"><b>Journey together</b><span>Up to eight, sharing your saved journey</span></button>
+  <button data-host="hearth"><b>Hold the Hearth</b><span>Up to four, defending your own fire</span></button>
+  <button data-host="raid"><b>Hidden Homes</b><span>Up to six, everyone for themselves. Bots fill the empty places</span></button>
+  <button data-host="war"><b>Private Beacon War</b><span>Bots fill the empty places</span></button>
+  <button data-host="duel"><b>Private duel</b><span>Just the two of you</span></button>
+  <button class="back">Back</button></section>
+
+<section id="settings" class="panel" role="dialog" aria-labelledby="settings-h" hidden><h2 id="settings-h">Settings</h2>
+  <fieldset id="set-q"><legend>Picture</legend><div class="seg"><label><input type="radio" name="q" value="low"><span>Low</span></label><label><input type="radio" name="q" value="medium"><span>Medium</span></label><label><input type="radio" name="q" value="high"><span>High</span></label></div><small id="q-note">Changing this reloads the island.</small></fieldset>
+  <label class="slide">Volume<input id="set-vol" type="range" min="0" max="1" step=".05"></label>
+  <label class="slide">Music<input id="set-mus" type="range" min="0" max="1" step=".05"></label>
+  <label class="slide">Look speed<input id="set-sens" type="range" min=".3" max="2.4" step=".1"></label>
+  <label class="check"><input id="set-calm" type="checkbox">Reduce camera shake</label>
+  <details><summary>Controls</summary><dl class="keys"></dl></details>
+  <button class="back">Done</button></section>
+
+<section id="pause" class="panel" role="dialog" aria-labelledby="pause-h" hidden><h2 id="pause-h">Paused</h2><p id="pause-room" hidden>Room <b id="room-code"></b> <button id="copy" class="link">Copy invite link</button></p><div class="styles" role="radiogroup" aria-label="Fighting style"></div>
+  <button id="p-resume"><b>Resume</b></button>
+  <div id="picks" hidden></div><button id="p-map"><b>Map</b></button><button id="p-skills"><b>Skill tree</b></button><button id="p-settings"><b>Settings</b></button><button id="p-leave"><b>Leave to title</b></button></section>
+
+<section id="map" class="panel wide" role="dialog" aria-labelledby="map-h" hidden><h2 id="map-h">The Windward Isle</h2><div class="atlas"><canvas id="atlas" width="900" height="900"></canvas><div id="pins"></div></div><p id="map-note"></p><button class="back">Close</button></section>
+
+<section id="learn" class="panel wide" role="dialog" aria-labelledby="skills-h" hidden><h2 id="skills-h">Skills</h2><p id="tree-left"></p><div id="tree"></div><p id="tree-note"></p><button id="tree-reset">Take every point back</button><button class="back">Close</button></section>
+<section id="over" class="panel" role="dialog" aria-labelledby="over-h" hidden><h2 id="over-h"></h2><p id="over-sub"></p><table id="table"></table><div class="row"><button id="o-stay"><b>Play again</b></button><button id="o-leave"><b>Leave</b></button></div></section>
+
+<div id="hud" hidden>
+  <div id="vitals"><div id="hearts"></div><div id="stamina"><i></i></div><div id="guard" class="full"><i></i></div><div id="bag"></div></div>
+  <div id="goal"><b></b><span></span></div>
+  <div id="match" hidden><div class="t0"><b>0</b><span>Dawn</span></div><div id="clock">0:00</div><div class="t1"><b>0</b><span>Dusk</span></div><div id="points"></div></div>
+  <div id="hold" hidden><b></b><div><i></i></div></div>
+  <div id="build" hidden><div></div><p><kbd>Click</kbd> place <kbd>X</kbd> take down <kbd>B</kbd> done</p></div>
+  <div id="boss" hidden><span></span><div><i></i></div><div class="st"><em></em></div><small></small></div>
+  <div id="side"><canvas id="mini" width="168" height="168"></canvas><p id="dist"></p><ul id="feed" aria-live="polite"></ul></div>
+  <div id="cross"></div>
+  <div id="lock" hidden></div>
+  <div id="prompt" hidden></div>
+  <div id="say" role="status"></div>
+  <div id="big"><b></b><span></span></div>
+  <div id="skills"></div>
+  <div id="score" hidden></div>
+  <div id="net" hidden></div>
+  <div id="down" hidden><b>You fell</b><span></span></div>
+</div>
+<div id="stick" hidden><i></i></div>
+<div id="pads"></div>
+<div id="notice" role="alert" hidden></div>
+<script type="module" src="js/main.js"></script></body></html>

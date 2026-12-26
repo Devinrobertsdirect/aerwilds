@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim, STYLES, TICK } from '../shared/sim.mjs';
+import { LINK } from '../shared/strings.mjs';
+const pair = style => { const out = [], sim = new Sim('duel', (id, m) => out.push([id, m]), { seed: 4, bots: false }); const a = sim.addPlayer('a', { style }), b = sim.addPlayer('b', { style: 0 }); sim.phase = 'play'; for (const p of [a, b]) { p.inv = 0; p.cd = 0; p.stun = 0; } b.x = a.x; b.z = a.z + 2; b.y = a.y; a.h = 0; return { sim, a, b, out }; };
+const near = STYLES.map((s, i) => i).filter(i => !STYLES[i].cast);
+test('a landed strike flows early into another kind, for every fighter who strikes by hand', () => { for (const i of near) { const { sim, a, b, out } = pair(i); assert.ok(sim.flow(a, 'low', 0)); assert.equal(sim.flow(a, 'lowU', 0), false); let n = 0; while (!(a.link > sim.t) && n++ < 40) { sim.swings.filter(s => s.at <= sim.t).forEach(s => sim.land(s)); sim.swings = sim.swings.filter(s => s.at > sim.t); sim.t += TICK; } assert.ok(a.link > sim.t, STYLES[i].name + ' links'); assert.ok(out.some(([id, m]) => id === 'a' && m.t === 'link')); assert.ok(a.cd > 0); assert.equal(sim.may(a, 'low'), false, 'the same kind waits'); assert.ok(sim.may(a, 'air')); assert.ok(b.pct > 0); } });
+test('a miss opens nothing, and being hit closes your string', () => { const { sim, a, b } = pair(0); b.z = a.z + 40; sim.flow(a, 'low', 0); sim.swings.forEach(s => sim.land(s)); assert.equal(a.link, 0); a.link = sim.t + 1; a.inv = 0; b.z = a.z + 2; sim.hurt(a, 5, b, 'blade', 3, b, false, 0); assert.equal(a.link, 0); });
+test('links soften between people, and a finisher ends the string', () => { const { sim, a } = pair(0); sim.chain(a, 'light'); a.link = sim.t + 1; assert.ok(sim.chain(a, 'low')); assert.equal(sim.soft(a), LINK.fade); a.link = sim.t + 1; sim.chain(a, 'end'); sim.open(a); assert.equal(a.link, 0); });
+test('plain light strikes never soften, however many land', () => { const { sim, a } = pair(0); for (let i = 0; i < 6; i++) { sim.chain(a, 'light'); a.link = sim.t + 1; assert.equal(sim.soft(a), 1); } });
