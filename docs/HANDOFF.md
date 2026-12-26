@@ -1,5 +1,7 @@
 # Handoff: read this first
 
+**The plan for what comes next, in detail, is [NEXT-STEPS.md](NEXT-STEPS.md).** This page explains the game and how to work on it safely.
+
 You are taking over Aerwild, a browser action game with online play. It is the merging of two of the owner's older projects: Aerwild (the island, the look) and The Expanse (a Unity project: hidden homes, robbing, powers, settlements). This note says what exists, how to work on it safely, where it is weak, and what to build next.
 
 ## What the owner wants
@@ -26,7 +28,10 @@ These came from the owner directly. Treat them as the yardstick.
 | Messages from the rules to the screen | the table `H` in `js/main.js` |
 | Bodies and motion | `js/actors.js`, `motion.js` (poses), `styles.js`, `moves.js`, `trio.js` (boxer, spear, bow), `clips.js` (baked animation) |
 | Particles, sounds | `js/flair.js`, `fx.js`; `blows.js`, `voices.js`, `audio.js` |
-| Looks | `js/cast.js` (who you can be), `model.js` (skins and dyes), `tools/models/` |
+| Looks | `js/cast.js` (who you can be), `model.js` (skins and dyes), `strands.js` (hair that swings), `tools/models/` |
+| Story, names of the 16 fighters | `shared/lore.mjs` (used by the fighter screen and the player guide) |
+| Things made for other people | `tools/guide.mjs` (the PDF guide), `tools/pack-friend.mjs` (a copy to unzip and run), `tools/site.mjs` (the page for a plain web host) |
+| Looking at the game | `tools/look/` (photographs faces and hair in a real browser), `tools/stress.mjs` (pretend players) |
 
 **The cast:** eight classes, a man and a woman each, sixteen painted models. The title screen's **Choose your fighter** picks class, body, hair and outfit colour. All of it travels online as one number, `look` (0 to 71; `pack` and `unpack` in `cast.js`). Hair and outfit are colours, not different shapes: real alternative hairstyles would be a good next step.
 
@@ -56,10 +61,5 @@ These came from the owner directly. Treat them as the yardstick.
 7. **Long coats and skirts** follow the hips and half follow the legs. They are not cloth and can clip in deep crouches.
 8. **`js/main.js` is dense** and holds too much: messages, the display and the menus should become separate files.
 
-## What to build next, in the order I would do it
-1. Play with real people for an evening and fix what they complain about.
-2. Paint the eleven creatures and bosses, get them approved, and put them through the character pipeline. They need their own skeletons.
-3. World materials: replace the code-made rock, bark and path surfaces with scans, repainted to match the island.
-4. From The Expanse: choosing your calling at an awakening scene instead of a menu; settlements that grow from Campsite to Capital across matches; short quests from the people in the towns; gear; more powers; alliances that can be broken.
-5. Real music. ACE-Step can make it on this PC.
-6. A permanent server, accounts, and movement checked by the server, before strangers are invited.
+## What to build next
+See [NEXT-STEPS.md](NEXT-STEPS.md).

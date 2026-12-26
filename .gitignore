@@ -18,3 +18,5 @@ __pycache__/
 # built by tools/site.mjs
 site/
 .netlify/
+.look/
+.guide-profile/
