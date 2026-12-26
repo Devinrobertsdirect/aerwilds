@@ -15,6 +15,8 @@ const W = HOLD.span * 2 + 1, at = (gx, gz) => (gz + HOLD.span) * W + gx + HOLD.s
 export const cellOf = (x, z) => [Math.round((x - HOLD.x) / HOLD.cell), Math.round((z - HOLD.z) / HOLD.cell)], cellAt = (gx, gz) => ({ x: HOLD.x + gx * HOLD.cell, z: HOLD.z + gz * HOLD.cell });
 const NEAR8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], CORE = { x: HOLD.x, z: HOLD.z, y: terrain(HOLD.x, HOLD.z) };
 const OPEN = new Uint8Array(W * W); for (let z = -HOLD.span; z <= HOLD.span; z++) for (let x = -HOLD.span; x <= HOLD.span; x++) { const c = cellAt(x, z), y = terrain(c.x, c.z), q = resolve(c.x, c.z, y, .55); OPEN[at(x, z)] = y > .3 && slope(c.x, c.z) < 1.05 && Math.hypot(q.x - c.x, q.z - c.z) < .05 ? 1 : 0; }
+/** For each cell, four numbers per open neighbour: the neighbour, whether it is slanting, and the two cells a slanting step squeezes between. */
+const CHUNK = 400, LINKS = Array.from({ length: W * W }, (_, i) => { const gx = i % W - HOLD.span, gz = (i / W | 0) - HOLD.span, out = []; for (const [dx, dz] of NEAR8) { const x = gx + dx, z = gz + dz; if (!inside(x, z) || !OPEN[at(x, z)] || dx && dz && !(OPEN[at(x, gz)] && OPEN[at(gx, z)])) continue; out.push(at(x, z), dx && dz ? 1 : 0, at(x, gz), at(gx, z)); } return Int32Array.from(out); });
 /** Trees and rocks close enough to work. */
 export const NODES = [...layout.trees.map(t => ({ k: 'wood', x: t.x, z: t.z, r: .5 * t.s })), ...layout.rocks.map(t => ({ k: 'stone', x: t.x, z: t.z, r: 1.1 * t.s }))].filter(n => dist(n, HOLD) < 72);
 const CHIPS = { wood: 16, stone: 22 };
@@ -126,18 +128,27 @@ export class Hold extends Sim {
   }
 
   /* ---------- finding a way in ---------- */
-  chart() { // the cheapest way to the hearth from everywhere, where a wall costs about as long as it takes to break
-    this.stale = false; this.chartT = this.t + .5; const { flow, cost } = this; cost.fill(1e9); flow.fill(-1); const heap = [], push = (c, i) => { let k = heap.push([c, i]) - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= c) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } }, pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let k = 0; for (;;) { let l = 2 * k + 1; if (l >= heap.length) break; if (l + 1 < heap.length && heap[l + 1][0] < heap[l][0]) l++; if (heap[l][0] >= heap[k][0]) break; [heap[l], heap[k]] = [heap[k], heap[l]]; k = l; } } return top; };
-    const toll = i => { const q = this.grid.get(i); return !q ? 0 : PARTS[q.k].solid ? 4 + q.hp / 5 : 2.5; }; cost[at(0, 0)] = 0; push(0, at(0, 0));
-    while (heap.length) { const [c, i] = pop(); if (c > cost[i]) continue; const gx = i % W - HOLD.span, gz = (i / W | 0) - HOLD.span, own = toll(i); // the cost of a cell is paid when it is left towards the hearth
-      for (const [dx, dz] of NEAR8) { const x = gx + dx, z = gz + dz; if (!inside(x, z)) continue; const j = at(x, z); if (!OPEN[j]) continue; if (dx && dz && (!OPEN[at(x, gz)] || !OPEN[at(gx, z)] || this.wallCell(x, gz) || this.wallCell(gx, z))) continue; const n = c + own + (dx && dz ? 1.414 : 1); if (n < cost[j]) { cost[j] = n; flow[j] = i; push(n, j); } } }
+  /** The cheapest way to the hearth from everywhere, where a wall costs about as long as it takes to break. A small server cannot do the whole map in one tick, so `some` limits how many cells are done now; the old map stays in use until the new one is finished. */
+  chart(some = 1e9) {
+    let m = this.map; if (!m || some === 1e9) { this.stale = false; m = this.map = { cost: new Float64Array(W * W).fill(1e9), flow: new Int32Array(W * W).fill(-1), toll: new Float64Array(W * W), wall: new Uint8Array(W * W), heap: [], key: [] }; for (const [i, q] of this.grid) { m.wall[i] = PARTS[q.k].solid ? 1 : 0; m.toll[i] = m.wall[i] ? 4 + q.hp / 5 : 2.5; } m.cost[at(0, 0)] = 0; m.heap.push(at(0, 0)); m.key.push(0); }
+    const { cost, flow, toll, wall, heap, key } = m;
+    while (heap.length && some-- > 0) {
+      const i = heap[0], c = key[0], ei = heap.pop(), ek = key.pop(), len = heap.length;
+      if (len) { let k = 0; for (;;) { let l = 2 * k + 1; if (l >= len) break; if (l + 1 < len && key[l + 1] < key[l]) l++; if (key[l] >= ek) break; heap[k] = heap[l]; key[k] = key[l]; k = l; } heap[k] = ei; key[k] = ek; }
+      if (c > cost[i]) continue; const own = toll[i], near = LINKS[i]; // the cost of a cell is paid when it is left towards the hearth
+      for (let q = 0; q < near.length; q += 4) {
+        const j = near[q]; if (near[q + 1] && (wall[near[q + 2]] || wall[near[q + 3]])) continue; const n = c + own + (near[q + 1] ? 1.414 : 1);
+        if (n < cost[j]) { cost[j] = n; flow[j] = i; let k = heap.length; heap.push(j); key.push(n); while (k) { const u = (k - 1) >> 1; if (key[u] <= n) break; heap[k] = heap[u]; key[k] = key[u]; k = u; } heap[k] = j; key[k] = n; }
+      }
+    }
+    if (!heap.length) { this.cost = cost; this.flow = flow; this.map = null; this.chartT = this.t + .5; }
   }
   wallCell(x, z) { const q = this.find(x, z); return q && PARTS[q.k].solid; }
   sees(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 1; i < n; i++) if (this.wallAt(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; }
 
   /* ---------- the night ---------- */
   sundown() {
-    this.dusk = this.pack(); this.v++; this.dusk.v = this.v; this.phase = 'night'; this.phaseEnd = this.t + HOLD.night; for (const p of this.players.values()) p.ready = false; if (this.stale) this.chart();
+    this.dusk = this.pack(); this.v++; this.dusk.v = this.v; this.phase = 'night'; this.phaseEnd = this.t + HOLD.night; for (const p of this.players.values()) p.ready = false; if (this.stale || this.map) this.chart();
     const n = this.night, crowd = .55 + .45 * clamp([...this.players.values()].filter(p => !p.away).length, 1, HOLD.size), groups = Math.min(4, 2 + (n > 2) + (n > 5)); let purse = (5 + n * 5.5) * crowd; const kinds = COMES.filter(k => k[2] <= n); this.plan = [];
     const ways = COMPASS.map((name, i) => ({ name, i, cells: [] })); for (let z = -HOLD.span + 2; z <= HOLD.span - 2; z++) for (let x = -HOLD.span + 2; x <= HOLD.span - 2; x++) { const r = Math.hypot(x, z); if (r < 20 || r > 23 || this.cost[at(x, z)] > 1e8) continue; ways[Math.round(Math.atan2(x, z) / (Math.PI / 4) + 8) % 8].cells.push([x, z]); }
     const good = ways.filter(w => w.cells.length > 5); let side = good[this.random() * good.length | 0]; const each = purse / groups;
@@ -194,7 +205,7 @@ export class Hold extends Sim {
   towers(dt) { for (const q of this.parts.values()) if (q.k === 'tower' && (q.cool -= dt) <= 0) { q.cool = .25; let f = null, d = 23; for (const o of this.foes) if (!o.dead) { const n = dist(o, q); if (n < d) { d = n; f = o; } } if (!f) continue; q.cool = 1.15; const y = terrain(q.x, q.z) + 4.1, lead = d / 44, dx = f.x - q.x + (f.x - (f.px ?? f.x)) / .05 * lead * .8, dy = f.y + (f.fly ? 0 : f.r * .7) - y, dz = f.z - q.z + (f.z - (f.pz ?? f.z)) / .05 * lead * .8, n = Math.hypot(dx, dy, dz) || 1; this.shoot(q.x + dx / n * 1.2, y, q.z + dz / n * 1.2, dx / n * 44, dy / n * 44, dz / n * 44, 1, null, null); const s = this.shots.at(-1); s.tower = true; s.dmg = 14; } }
   tick(dt) { withLive(this.live, () => this.think(dt)); }
   think(dt) {
-    if (this.stale && !(this.chartT > this.t)) this.chart(); for (const f of this.foes) { f.px = f.lx; f.pz = f.lz; f.lx = f.x; f.lz = f.z; } super.tick(dt); this.towers(dt);
+    if (this.phase === 'night') { if (this.stale && !this.map && !(this.chartT > this.t)) { this.stale = false; this.chart(CHUNK); } else if (this.map) this.chart(CHUNK); } for (const f of this.foes) { f.px = f.lx; f.pz = f.lz; f.lx = f.x; f.lz = f.z; } super.tick(dt); this.towers(dt);
     for (const p of this.players.values()) { if (p.alive) { if (this.t - (p.lastHurt || -9) > 6 && p.hp < 100) p.hp = Math.min(100, p.hp + 5 * dt); continue; } if (this.phase === 'over') continue; const by = [...this.players.values()].find(q => q.alive && !q.away && Math.hypot(q.x - p.x, q.z - p.z) < 2.6 && Math.abs(q.y - p.y) < 3); p.help = clamp((p.help || 0) + (by ? dt / 2.2 : -dt * .5), 0, 1); if (p.help >= 1) { this.lift(p); this.emit(null, { t: 'raised', id: p.id, by: by.id }); } }
     if (this.dirtyAt && this.t > this.dirtyAt && this.phase === 'day') this.keep(); if (this.clearT && this.t > this.clearT) { this.clearT = 0; if (this.phase === 'day') this.clearFoes(); }
     if (this.phase === 'day' && this.t >= this.phaseEnd) this.sundown(); else if (this.phase === 'over' && this.t >= this.phaseEnd) this.again();

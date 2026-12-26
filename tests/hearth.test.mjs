@@ -47,3 +47,9 @@ test('the server keeps a hearth through a restart', async t => {
   const d = await enter({ mode: 'hearth', hearth: '../../x' }); assert.notEqual(d.hello.code, c.hello.code); await halt(srv);
   writeFileSync(`${dir}/hearths/${key}.json`, '{"night":'); srv = await boot(); const e = await enter({ mode: 'hearth', hearth: key }); assert.equal(e.hello.hold.night, 1); assert.ok(readdirSync(dir + '/hearths').some(f => f.includes('damaged')));
 });
+
+test('creatures can find the hearth from all the open ground, and the map done in pieces equals the map done at once', () => {
+  const parts = []; for (let i = -6; i <= 6; i++) parts.push(['wood', i, 6, 40], ['stone', i, -6, 90]); const { h } = make({ v: 1, night: 3, best: 2, wood: 9, stone: 9, parts }); h.chart(); const whole = h.cost, W = HOLD.span * 2 + 1;
+  let lost = 0; for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) { const i = z * W + x; if (whole[i] > 1e8 && [i - 1, i + 1, i - W, i + W].some(j => whole[j] < 1e8)) { const c = cellAt(x - HOLD.span, z - HOLD.span), q = resolve(c.x, c.z, terrain(c.x, c.z), .55); if (Math.hypot(q.x - c.x, q.z - c.z) < .01 && terrain(c.x, c.z) > 1 && h.flow[i] < 0 && whole[i - 1] < 1e8 && whole[i + 1] < 1e8 && whole[i - W] < 1e8 && whole[i + W] < 1e8) lost++; } } assert.ok(lost < 6, `${lost} cells with a way on every side have none themselves`);
+  assert.ok(whole.filter(v => v < 1e8).length > W * W * .9, 'nearly all the ground has a way in'); h.map = null; h.chart(200); let n = 1; while (h.map) { h.chart(200); n++; } assert.ok(n > 5); assert.deepEqual([...h.cost], [...whole]);
+});

@@ -1,4 +1,4 @@
-// node tools/stress.mjs [people=100] [seconds=35] [ws address]: many pretend players with internet delay, dropouts and junk. Without an address it starts its own server.
+// node tools/stress.mjs [people=100] [seconds=35] [ws address] [one mode only]: many pretend players with internet delay, dropouts and junk. Without an address it starts its own server.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import { WebSocket } from 'ws';
 const N = +process.argv[2] || 100, SEC = +process.argv[3] || 35, far = process.argv[4], PORT = 8797, sleep = ms => new Promise(r => setTimeout(r, ms));
 let srv, dir; const loud = [];
 if (!far) { dir = mkdtempSync(join(tmpdir(), 'aerwild-stress-')); srv = spawn(process.execPath, ['server.mjs', '--port', PORT, '--data', dir], { cwd: new URL('..', import.meta.url), stdio: ['ignore', 'pipe', 'pipe'] }); srv.stderr.on('data', d => loud.push(String(d).slice(0, 300))); await new Promise(r => srv.stdout.on('data', d => String(d).includes('running') && r())); }
-const URL_ = far || `ws://127.0.0.1:${PORT}/ws`, HTTP = URL_.replace(/^ws/, 'http').replace(/\/ws$/, ''), MODES = ['journey', 'war', 'duel', 'hearth', 'raid'];
+const URL_ = far || `ws://127.0.0.1:${PORT}/ws`, HTTP = URL_.replace(/^ws/, 'http').replace(/\/ws$/, ''), MODES = process.argv[5] ? Array(5).fill(process.argv[5]) : ['journey', 'war', 'duel', 'hearth', 'raid'];
 const gaps = [], pings = [], S = { joined: 0, refused: {}, drops: 0, back: 0, lost: {}, bytes: 0, hits: 0, kos: 0, moved: 0, corrected: 0 }; let on = true;
 class Pal {
   constructor(i, mode, code) { this.i = i; this.mode = mode; this.code = code; this.lag = far ? 0 : 15 + Math.random() * 90; this.others = new Map(); }
