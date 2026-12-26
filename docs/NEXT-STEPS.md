@@ -13,7 +13,7 @@ Written 26 December 2026. Read [HANDOFF.md](HANDOFF.md) first: it explains the g
 | Folder on the owner's desktop | Done: guide, shortcuts, and `Send to a friend/Aerwild.zip` (72 MB) |
 | Hair that swings | Done for hair with loose locks (`js/strands.js`). Short hair, buns and the spear woman's braid do not use it |
 | Cloth that swings | **Not started** |
-| Faces | **Not started.** The owner is unhappy with them. This is first |
+| Faces | **Main fault fixed for 15 fighters** on 26 December. Small flaws remain, listed below. The owner has not judged the result yet |
 | Creatures' new bodies | Paintings **approved by the owner**. Front, side and back views painted for all eleven, not yet checked. No models yet |
 | Awakening, quests, gear, growing settlements | Not started |
 
@@ -36,7 +36,28 @@ Written 26 December 2026. Read [HANDOFF.md](HANDOFF.md) first: it explains the g
 2. Where the head turns away, the painting's weight drops and the shape's own colour shows through as patches.
 3. The hairline step (`toS`, `toH`) recolours brow and eye as if they were stray hair.
 
-The fix to try first: inside the face, project the painting straight on with one shared shift, give it full weight, and keep the hairline and gap steps out. The portrait method below is the fallback.
+**Fixed on 26 December:** inside the face, `dress.py` now projects the painting straight on with one shared shift, at full strength, and keeps the hairline and gap steps out (`FM`). Bare skin on the chest and stomach gets the same (`TM`), which removed the patches. All fifteen painted fighters were rebuilt; `hero` (`sword-m`) comes from an older pipeline and was not touched. Compare with the paintings in `art/cast-in-game/faces.jpg`.
+
+**Small flaws still there**
+| Fighter | What to fix |
+|---|---|
+| `fist-f` Sunny | A nick in the brow where the hair lock meets the skin; dark marks on the neck under the jaw |
+| `magic-f` Selene | A faint line across one cheek; the hair edge is jagged |
+| `axe-m` Torvald | A pale smear on the forehead beside the loose lock; the chest is one flat tone |
+| `axe-f` Brenna | The head is modelled turned to one side, so the hair covers one eye from the front. Even up the shape |
+| `sword-f` Kestrel | A dull streak through the hair by the bow; the eyes sit slightly low |
+| `chain-m` Corvin | A skin-coloured smear on the hair by the ear |
+| `magic-m` Idris | The hair reads as a cap: it needs the painting's spikes |
+| `fangs-m` Finch | Hair is brown where the painting fades to pink; skin and hair run together by the ear |
+| `fangs-f` Poppy | One eye is cut by the fringe; the curl on top became a flat stub |
+| `fist-m` Dez | Dark patches on the jaw and behind the ear |
+| `spear-f` Maren | Hair and skin run together below the ear |
+| `spear-m` Garrick | Good. Check the line behind the ear |
+| `bow-m` Tobin | A white blob on top of the hair: backdrop caught in the curl. His skin was toned down in the cut-out painting; the first version is kept as `bow-m-front-orange.png` |
+| `bow-f` Lark, `chain-f` Vesper | Good |
+| `sword-m` Rowan | A pale line down the nose |
+
+Blinking, step 6 below, is still to do.
 
 **Fallback, if projecting straight on is not enough**
 1. Paint a head-on portrait of each face, 1024 pixels, edited from the approved painting so it stays the same person: level, looking straight ahead, even light, no shadow, hair pulled off the eyes.
@@ -48,7 +69,7 @@ The fix to try first: inside the face, project the painting straight on with one
 
 **Go through them one by one.** For each: eyes match and are level; nose centred; mouth reads from two metres; no patches on any skin; hairline clean; neck joins well; looks right from the front, both three-quarter views and the side. Named by the owner: `fist-f`, `magic-f`, `axe-m`. For `axe-m` also check the chest: it is one flat orange tone. `magic-f` has torn-looking gold marks on the thighs.
 
-**Look at them:** start `node server.mjs --port 8794`, then `node tools/look/mug.mjs 9482 5.1,3.1`. *The close-up framing in that script does not work yet:* the game sets the camera's view offset itself on every frame, so the script's own offset is overwritten. Set it after the game's, or move the camera.
+**Look at them:** start `node server.mjs --port 8794`, then `node tools/look/mug.mjs 9482 5.1,3.1`. Pictures land in `.look/`: straight on and from three-quarters.
 
 **Done when** the owner has seen all sixteen faces beside their paintings and says yes. Do not call a face finished from the texture sheet: look at it in the game.
 
